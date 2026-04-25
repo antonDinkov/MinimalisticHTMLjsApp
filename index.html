@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minimalistic GitHub Repo Viewer</title>
+    <style>
+        :root {
+            --bg: #f7f7f8;
+            --card: #ffffff;
+            --text: #222;
+            --muted: #666;
+            --accent: #0b69ff;
+            --border: #e5e7eb;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            padding: 24px;
+        }
+
+        .app {
+            width: 100%;
+            max-width: 700px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.05);
+        }
+
+        h1 {
+            margin: 0 0 16px;
+            font-size: 1.25rem;
+        }
+
+        .controls {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        input {
+            flex: 1;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+
+        button {
+            padding: 10px 14px;
+            border: 1px solid var(--accent);
+            border-radius: 8px;
+            background: var(--accent);
+            color: #fff;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        .status {
+            margin: 0 0 12px;
+            color: var(--muted);
+            min-height: 1.2em;
+        }
+
+        ul {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: grid;
+            gap: 8px;
+        }
+
+        li {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 12px;
+            background: #fff;
+        }
+
+        a {
+            color: var(--accent);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+
+<body>
+    <main class="app">
+        <h1>GitHub Repo Viewer</h1>
+
+        <div class="controls">
+            <input id="usernameInput" type="text" placeholder="Enter GitHub username" aria-label="GitHub username">
+            <button id="loadBtn" type="button">Load Repos</button>
+        </div>
+
+        <p id="status" class="status"></p>
+        <ul id="repoList"></ul>
+    </main>
+
+    <script>
+        const usernameInput = document.getElementById("usernameInput");
+        const loadBtn = document.getElementById("loadBtn");
+        const statusEl = document.getElementById("status");
+        const repoListEl = document.getElementById("repoList");
+
+        function clearRepos() {
+            repoListEl.innerHTML = "";
+        }
+
+        function setStatus(message) {
+            statusEl.textContent = message;
+        }
+
+        function renderRepos(repos) {
+            clearRepos();
+
+            if (!repos.length) {
+                setStatus("No repositories found.");
+                return;
+            }
+
+            setStatus(`Found ${repos.length} repos.`);
+
+            repos.forEach((repo) => {
+                const item = document.createElement("li");
+                const link = document.createElement("a");
+                link.href = repo.html_url;
+                link.target = "_blank";
+                link.rel = "noopener noreferrer";
+                link.textContent = repo.name;
+                item.appendChild(link);
+                repoListEl.appendChild(item);
+            });
+        }
+
+        async function loadRepos() {
+            const username = usernameInput.value.trim();
+
+            if (!username) {
+                setStatus("Please enter a GitHub username.");
+                clearRepos();
+                return;
+            }
+
+            loadBtn.disabled = true;
+            setStatus("Loading repositories...");
+            clearRepos();
+
+            try {
+                let page = 1;
+                let allRepos = [];
+
+                while (true) {
+                    const res = await fetch(
+                        `https://api.github.com/users/${encodeURIComponent(username)}/repos?per_page=100&page=${page}`
+                    );
+
+                    if (!res.ok) {
+                        throw new Error(`Request failed (${res.status})`);
+                    }
+
+                    const data = await res.json();
+
+                    if (data.length < 100) break;
+
+                    allRepos = allRepos.concat(data);
+                    page++;
+                }
+
+                if (allRepos.length === 0) {
+                    throw new Error("No repositories found.");
+                }
+
+                renderRepos(allRepos);
+            } catch (error) {
+                setStatus(`Could not load repositories. ${error.message}`);
+            } finally {
+                loadBtn.disabled = false;
+            }
+        }
+
+        loadBtn.addEventListener("click", loadRepos);
+
+        usernameInput.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") {
+                loadRepos();
+            }
+        });
+    </script>
+</body>
+
+</html>
